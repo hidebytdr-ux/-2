@@ -229,18 +229,19 @@
 
   .action-row {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
   .btn {
     border: none; border-radius: 12px;
-    padding: 11px 8px;
-    font-size: 13px; font-weight: 700;
+    padding: 11px 6px;
+    font-size: 12px; font-weight: 700;
     color: #fff; cursor: pointer;
     white-space: nowrap;
   }
   .btn-primary { background: #0284c7; }
   .btn-warn { background: #b45309; }
+  .btn-stop { background: #991b1b; }
   .btn-save { background: #15803d; }
   .btn-ghost { background: rgba(30, 41, 59, 0.92); border: 1px solid var(--border); }
 
@@ -348,6 +349,7 @@
 
   <div class="action-row">
     <button id="btn-toggle" class="btn btn-primary">計測開始</button>
+    <button id="btn-stop" class="btn btn-stop">停止</button>
     <button id="btn-sim" class="btn btn-ghost">テスト走行</button>
     <button id="btn-save" class="btn btn-save">保存・ログ</button>
   </div>
@@ -391,7 +393,6 @@
     simMode: false,
     rotateArrowWithHeading: true,
     muted: false,
-    // 0ポイントスタート・マイナスあり・項目別ポイント
     score: 0,
     ptsSpeed: 0,
     ptsLon: 0,
@@ -501,7 +502,6 @@
     else if (cat === 'lon') state.ptsLon += d;
     else if (cat === 'lat') state.ptsLat += d;
     else {
-      // 安定加点は3項目へ均等/段階配分
       state.ptsLon += Math.ceil(d / 2);
       state.ptsLat += Math.floor(d / 2);
     }
@@ -523,7 +523,6 @@
     }
   }
 
-  // Leaflet 初期化（地図は回転させず安定表示）
   const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([35.491, 139.466], 16);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
 
@@ -714,6 +713,44 @@
     }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 8000 });
   }
 
+  function stopAllMonitoring(resetSession = false) {
+    if (watchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    }
+    if (state.simTimer) {
+      clearInterval(state.simTimer);
+      state.simTimer = null;
+    }
+    state.simMode = false;
+    state.running = false;
+    state.paused = false;
+    state.targetSpeed = 0;
+    state.lonG = 0;
+    state.latG = 0;
+    state.overSpeedSec = 0;
+
+    if (resetSession) {
+      state.score = 0;
+      state.ptsSpeed = 0;
+      state.ptsLon = 0;
+      state.ptsLat = 0;
+      state.elapsedSec = 0;
+      state.calmSec = 0;
+      state.maxG = 0;
+      state.distanceKm = 0;
+      state.trackCoords = [];
+      state.lastTrackPoint = null;
+      routeLine.setLatLngs([]);
+      state.history = [{ t: 0, score: 0, delta: 0, cat: 'start', reason: '開始 (0pt)' }];
+    }
+
+    document.getElementById('btn-toggle').textContent = '計測開始';
+    document.getElementById('btn-toggle').className = 'btn btn-primary';
+    document.getElementById('btn-sim').textContent = 'テスト走行';
+    setTextIfChanged('mode-tag', '待機中');
+  }
+
   setInterval(() => {
     const now = performance.now();
     state.currentHzNum = state.evtCountSec * 1000 / Math.max(1, now - state.lastHzCalc);
@@ -848,6 +885,11 @@
     }
   });
 
+  document.getElementById('btn-stop').addEventListener('click', () => {
+    stopAllMonitoring(false);
+    setStatus('計測を停止しました（ログに保存するか、再開できます）');
+  });
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state.running && !state.paused) {
       state.paused = true;
@@ -875,19 +917,11 @@
     try { map.invalidateSize({ animate: false }); } catch (_) {}
     if (!state.simMode) {
       await requestMotionPermission();
-      if (state.simTimer) clearInterval(state.simTimer);
+      stopAllMonitoring(true);
       state.simMode = true;
       state.running = true;
       state.paused = false;
       state.speedLimit = 40;
-      state.simStep = 0;
-      state.elapsedSec = 0;
-      state.calmSec = 0;
-      state.ptsSpeed = 0;
-      state.ptsLon = 0;
-      state.ptsLat = 0;
-      state.score = 0;
-      state.history = [{ t: 0, score: 0, delta: 0, cat: 'start', reason: 'テスト開始 (0pt)' }];
 
       if (!state.renderLatLng || !isValidLatLng(state.renderLatLng.lat, state.renderLatLng.lng)) {
         state.renderLatLng = { lat: 35.491, lng: 139.466 };
@@ -932,16 +966,7 @@
         routeLine.setLatLngs(state.trackCoords);
       }, 600);
     } else {
-      clearInterval(state.simTimer);
-      state.simTimer = null;
-      state.simMode = false;
-      state.running = false;
-      state.targetSpeed = 0;
-      state.lonG = 0;
-      state.latG = 0;
-      document.getElementById('btn-sim').textContent = 'テスト走行';
-      document.getElementById('btn-toggle').textContent = '計測開始';
-      document.getElementById('btn-toggle').className = 'btn btn-primary';
+      stopAllMonitoring(false);
       setStatus('テスト走行を停止しました');
     }
   });
@@ -1081,7 +1106,7 @@
     if (target && Array.isArray(target.coords) && target.coords.length > 0) {
       const valid = target.coords.filter(c => Array.isArray(c) && isValidLatLng(c[0], c[1]));
       if (valid.length > 0) {
-        state.running = false;
+        stopAllMonitoring(false);
         state.rotateArrowWithHeading = false;
         document.getElementById('btn-heading').textContent = '矢印北';
         routeLine.setLatLngs(valid);

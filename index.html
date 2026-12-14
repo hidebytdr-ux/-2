@@ -36,7 +36,6 @@
     background: #0b1120;
     overflow: hidden;
   }
-  /* mapPaneは回転させず常に安定表示 */
   .leaflet-pane.leaflet-map-pane {
     transform: none !important;
   }
@@ -155,7 +154,7 @@
     white-space: nowrap;
   }
 
-  /* 下部メーター＆操作（枠幅・高さを完全固定） */
+  /* 下部メーター＆操作 */
   .bottom-hud {
     position: fixed;
     left: 10px; right: 10px;
@@ -234,7 +233,7 @@
   .btn-save { background: #15803d; }
   .btn-ghost { background: rgba(30, 41, 59, 0.92); border: 1px solid var(--border); }
 
-  /* モーダル（ログ一覧・ルート表示） */
+  /* モーダル */
   .modal-backdrop {
     display: none;
     position: fixed; inset: 0; z-index: 50;
@@ -345,6 +344,16 @@
   const STOP_SPEED_KMH = 4.0;
   const HEADING_LOCK_KMH = 5.0;
   const SCORE_MIN_SPEED_KMH = 10.0;
+  const DEFAULT_LAT = 35.491;
+  const DEFAULT_LNG = 139.466;
+
+  function isValidLatLng(pt) {
+    return !!pt &&
+      Number.isFinite(pt.lat) &&
+      Number.isFinite(pt.lng) &&
+      Math.abs(pt.lat) <= 90 &&
+      Math.abs(pt.lng) <= 180;
+  }
 
   const state = {
     running: false,
@@ -372,8 +381,9 @@
     maxG: 0,
     gThreshold: 0.35,
     overSpeedSec: 0,
-    targetLatLng: null,
-    renderLatLng: null,
+    targetLatLng: { lat: DEFAULT_LAT, lng: DEFAULT_LNG },
+    renderLatLng: { lat: DEFAULT_LAT, lng: DEFAULT_LNG },
+    hasRealGpsFix: false,
     targetSpeed: 0,
     renderSpeed: 0,
     targetHeading: 0,
@@ -411,9 +421,32 @@
     return clamped.toFixed(2);
   }
 
-  // Leaflet 初期化（地図は回転させず安定表示）
-  const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([35.491, 139.466], 16);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+  // Leaflet 初期化
+  const map = L.map('map', {
+    zoomControl: false,
+    attributionControl: false,
+    fadeAnimation: false,
+    zoomAnimation: false
+  }).setView([DEFAULT_LAT, DEFAULT_LNG], 16, { animate: false });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    updateWhenZooming: false,
+    keepBuffer: 4
+  }).addTo(map);
+
+  function refreshMapSize() {
+    if (!map) return;
+    requestAnimationFrame(() => {
+      map.invalidateSize({ animate: false, pan: false });
+      if (isValidLatLng(state.renderLatLng)) {
+        map.panTo([state.renderLatLng.lat, state.renderLatLng.lng], { animate: false });
+      }
+    });
+  }
+
+  window.addEventListener('resize', refreshMapSize);
+  window.addEventListener('orientationchange', () => setTimeout(refreshMapSize, 150));
 
   const routeLine = L.polyline([], { color: '#38bdf8', weight: 5, opacity: 0.9 }).addTo(map);
   const carIcon = L.divIcon({
@@ -422,7 +455,7 @@
     iconSize: [28, 28],
     iconAnchor: [14, 14]
   });
-  const carMarker = L.marker([35.491, 139.466], { icon: carIcon }).addTo(map);
+  const carMarker = L.marker([DEFAULT_LAT, DEFAULT_LNG], { icon: carIcon }).addTo(map);
 
   let audioCtx = null;
   function beep(freq = 520, duration = 0.12) {
@@ -468,12 +501,12 @@
     const acc = e.acceleration || {};
     const inc = e.accelerationIncludingGravity || {};
 
-    const ax = acc.x ?? 0;
-    const ay = acc.y ?? 0;
-    const az = acc.z ?? 0;
-    const ix = inc.x ?? 0;
-    const iy = inc.y ?? 0;
-    const iz = inc.z ?? 0;
+    const ax = Number.isFinite(acc.x) ? acc.x : 0;
+    const ay = Number.isFinite(acc.y) ? acc.y : 0;
+    const az = Number.isFinite(acc.z) ? acc.z : 0;
+    const ix = Number.isFinite(inc.x) ? inc.x : 0;
+    const iy = Number.isFinite(inc.y) ? inc.y : 0;
+    const iz = Number.isFinite(inc.z) ? inc.z : 0;
 
     state.rawAcc = { x: ax, y: ay, z: az };
     state.rawInc = { x: ix, y: iy, z: iz };
@@ -516,7 +549,7 @@
     beep(240, 0.22);
     setStatus(`⚠️ ${reason}（-${loss}点 / 連続${state.recentPenaltyCount + 1}回）`);
 
-    if (state.renderLatLng) {
+    if (isValidLatLng(state.renderLatLng)) {
       L.circleMarker([state.renderLatLng.lat, state.renderLatLng.lng], {
         radius: 6, color: '#ef4444', fillOpacity: 0.9
       }).addTo(map).bindPopup(`${reason} (-${loss}点)`);
@@ -524,10 +557,11 @@
   }
 
   async function fetchSpeedLimit(lat, lng) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
     const now = Date.now();
     if (state.fetchingLimit) return;
     if (now - state.lastLimitFetchTime < 4000) return;
-    if (state.lastLimitFetchLatLng) {
+    if (isValidLatLng(state.lastLimitFetchLatLng)) {
       const d = haversineMeters(state.lastLimitFetchLatLng.lat, state.lastLimitFetchLatLng.lng, lat, lng);
       if (d < 30 && now - state.lastLimitFetchTime < 15000) return;
     }
@@ -573,22 +607,28 @@
       if (accRadius > 30) return;
 
       const { latitude: lat, longitude: lng, speed, heading } = pos.coords;
-      const kmhRaw = (speed !== null && speed >= 0) ? speed * 3.6 : 0;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const kmhRaw = (speed !== null && Number.isFinite(speed) && speed >= 0) ? speed * 3.6 : 0;
       const kmh = kmhRaw < STOP_SPEED_KMH ? 0 : kmhRaw;
       state.targetSpeed = kmh;
 
-      if (!state.renderLatLng) {
+      if (!state.hasRealGpsFix) {
+        state.hasRealGpsFix = true;
         state.renderLatLng = { lat, lng };
+        state.targetLatLng = { lat, lng };
+        map.invalidateSize({ animate: false, pan: false });
         map.setView([lat, lng], 16, { animate: false });
+      } else {
+        state.targetLatLng = { lat, lng };
       }
-      state.targetLatLng = { lat, lng };
 
-      if (kmh >= HEADING_LOCK_KMH && heading !== null && !Number.isNaN(heading)) {
+      if (kmh >= HEADING_LOCK_KMH && heading !== null && Number.isFinite(heading)) {
         state.targetHeading = heading;
       }
 
       if (kmh > 0) {
-        if (state.lastTrackPoint) {
+        if (isValidLatLng(state.lastTrackPoint)) {
           const distM = haversineMeters(state.lastTrackPoint.lat, state.lastTrackPoint.lng, lat, lng);
           if (distM >= 3) {
             state.distanceKm += distM / 1000;
@@ -650,12 +690,16 @@
 
   let lastArrowDeg = null;
   function renderLoop() {
-    if (state.targetLatLng && state.renderLatLng) {
-      state.renderLatLng.lat += (state.targetLatLng.lat - state.renderLatLng.lat) * 0.18;
-      state.renderLatLng.lng += (state.targetLatLng.lng - state.renderLatLng.lng) * 0.18;
-      carMarker.setLatLng([state.renderLatLng.lat, state.renderLatLng.lng]);
-      if (state.running && !state.paused) {
-        map.panTo([state.renderLatLng.lat, state.renderLatLng.lng], { animate: false });
+    if (isValidLatLng(state.targetLatLng) && isValidLatLng(state.renderLatLng)) {
+      const nextLat = state.renderLatLng.lat + (state.targetLatLng.lat - state.renderLatLng.lat) * 0.18;
+      const nextLng = state.renderLatLng.lng + (state.targetLatLng.lng - state.renderLatLng.lng) * 0.18;
+      if (Number.isFinite(nextLat) && Number.isFinite(nextLng)) {
+        state.renderLatLng.lat = nextLat;
+        state.renderLatLng.lng = nextLng;
+        carMarker.setLatLng([nextLat, nextLng]);
+        if (state.running && !state.paused && (state.simMode || state.hasRealGpsFix)) {
+          map.panTo([nextLat, nextLng], { animate: false });
+        }
       }
     }
 
@@ -703,17 +747,18 @@
       await requestMotionPermission();
       state.running = true;
       state.paused = false;
-      if (!state.renderLatLng) {
-        const c = map.getCenter();
-        state.renderLatLng = { lat: c.lat, lng: c.lng };
-        state.targetLatLng = { lat: c.lat, lng: c.lng };
+      if (!isValidLatLng(state.renderLatLng)) {
+        state.renderLatLng = { lat: DEFAULT_LAT, lng: DEFAULT_LNG };
+        state.targetLatLng = { lat: DEFAULT_LAT, lng: DEFAULT_LNG };
       }
+      refreshMapSize();
       startGps();
       document.getElementById('btn-toggle').textContent = '一時停止';
       document.getElementById('btn-toggle').className = 'btn btn-warn';
       setStatus('計測中：GPS＆モーションセンサー監視中');
     } else {
       state.paused = !state.paused;
+      refreshMapSize();
       document.getElementById('btn-toggle').textContent = state.paused ? '再開' : '一時停止';
       setStatus(state.paused ? '一時停止中' : '計測再開');
     }
@@ -724,6 +769,8 @@
       state.paused = true;
       document.getElementById('btn-toggle').textContent = '再開';
       setStatus('バックグラウンド移行のため自動一時停止しました');
+    } else if (!document.hidden) {
+      refreshMapSize();
     }
   });
 
@@ -751,12 +798,13 @@
       state.paused = false;
       state.speedLimit = 40;
       state.simStep = 0;
-      if (!state.renderLatLng) {
-        state.renderLatLng = { lat: 35.491, lng: 139.466 };
+      if (!isValidLatLng(state.renderLatLng)) {
+        state.renderLatLng = { lat: DEFAULT_LAT, lng: DEFAULT_LNG };
       }
       let lat = state.renderLatLng.lat;
       let lng = state.renderLatLng.lng;
       state.targetLatLng = { lat, lng };
+      map.invalidateSize({ animate: false, pan: false });
       map.setView([lat, lng], 16, { animate: false });
 
       document.getElementById('btn-sim').textContent = 'テスト停止';
@@ -816,6 +864,7 @@
 
   document.getElementById('btn-close-modal').addEventListener('click', () => {
     document.getElementById('log-modal').classList.remove('open');
+    refreshMapSize();
   });
 
   function renderLogModal() {
@@ -845,11 +894,12 @@
     const logs = JSON.parse(localStorage.getItem('drive_coach_logs_v1') || '[]');
     const target = logs[idx];
     document.getElementById('log-modal').classList.remove('open');
-    if (target && target.coords && target.coords.length > 0) {
+    if (target && Array.isArray(target.coords) && target.coords.length > 0) {
       state.running = false;
       state.rotateArrowWithHeading = false;
       document.getElementById('btn-heading').textContent = '矢印北';
       routeLine.setLatLngs(target.coords);
+      map.invalidateSize({ animate: false, pan: false });
       map.fitBounds(L.latLngBounds(target.coords), { padding: [30, 30] });
       setStatus(`ログ表示中（${target.date} / ${target.score}点）`);
     }

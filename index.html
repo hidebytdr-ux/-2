@@ -21,7 +21,7 @@
     --warn: #f59e0b;
     --bad: #ef4444;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
     background: var(--bg); color: var(--text);
@@ -34,11 +34,12 @@
     inset: 0;
     z-index: 1;
     background: #0b1120;
-    overflow: hidden;
   }
-  /* mapPaneは回転させず常に安定表示 */
-  .leaflet-pane.leaflet-map-pane {
-    transform: none !important;
+  /* Leaflet内部要素は変形で崩れないよう固定 */
+  .leaflet-pane,
+  .leaflet-tile-pane,
+  .leaflet-map-pane {
+    transform: none;
   }
 
   /* 診断モニター */
@@ -165,7 +166,7 @@
     white-space: nowrap;
   }
 
-  /* 下部メーター＆操作（枠幅・高さを完全固定） */
+  /* 下部メーター＆操作 */
   .bottom-hud {
     position: fixed;
     left: 10px; right: 10px;
@@ -245,7 +246,7 @@
   .btn-save { background: #15803d; }
   .btn-ghost { background: rgba(30, 41, 59, 0.92); border: 1px solid var(--border); }
 
-  /* モーダル（ログ一覧・推移グラフ・ルート表示） */
+  /* モーダル */
   .modal-backdrop {
     display: none;
     position: fixed; inset: 0; z-index: 50;
@@ -290,7 +291,6 @@
 
 <div id="map"></div>
 
-<!-- Gセンサー診断モニター -->
 <div id="diag-monitor">
   <div class="diag-row"><span>Motion:</span><span id="d-perm" class="diag-warn">未要求</span></div>
   <div class="diag-row"><span>Evt/s:</span><span id="d-hz">00.0</span></div>
@@ -299,7 +299,6 @@
   <div class="diag-row"><span>G(lon/lat):</span><span id="d-g">+0.00/+0.00</span></div>
 </div>
 
-<!-- 上部スコア表示（0スタート・マイナスあり） -->
 <div class="top-hud">
   <div class="score-card">
     <div>
@@ -315,7 +314,6 @@
   <div id="status-banner" class="status-banner">画面をタップしてセンサー許可＆計測を開始してください</div>
 </div>
 
-<!-- 右側：制限速度標識＆切替ボタン -->
 <div class="side-controls">
   <div class="speed-sign">
     <div id="limit-val" class="speed-sign-num">--</div>
@@ -325,7 +323,6 @@
   <button id="btn-mute" class="icon-btn" title="効果音切替">🔊</button>
 </div>
 
-<!-- 下部：速度・G・操作 -->
 <div class="bottom-hud">
   <div class="telemetry-row">
     <div class="tele-box">
@@ -355,7 +352,6 @@
   </div>
 </div>
 
-<!-- ログ＆プラスマイナス推移グラフ＆ルート閲覧モーダル -->
 <div id="log-modal" class="modal-backdrop">
   <div class="modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -419,6 +415,8 @@
     overSpeedSec: 0,
     targetLatLng: null,
     renderLatLng: null,
+    lastPanLatLng: null,
+    lastPanTime: 0,
     targetSpeed: 0,
     renderSpeed: 0,
     targetHeading: 0,
@@ -523,21 +521,34 @@
     }
   }
 
-  const map = L.map('map', { zoomControl: false, attributionControl: false }).setView([35.491, 139.466], 16);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+  const map = L.map('map', {
+    zoomControl: false,
+    attributionControl: false,
+    preferCanvas: true
+  }).setView([35.491, 139.466], 16);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    updateWhenIdle: true,
+    keepBuffer: 2
+  }).addTo(map);
 
   const routeLine = L.polyline([], { color: '#38bdf8', weight: 5, opacity: 0.9 }).addTo(map);
   const carIcon = L.divIcon({
     className: '',
-    html: `<div id="car-arrow" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:24px;color:#38bdf8;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.85));will-change:transform;">▲</div>`,
+    html: `<div id="car-arrow" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:24px;color:#38bdf8;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.85));">▲</div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14]
   });
   const carMarker = L.marker([35.491, 139.466], { icon: carIcon }).addTo(map);
 
-  window.addEventListener('resize', () => {
-    try { map.invalidateSize({ animate: false }); } catch (_) {}
-  });
+  function safeInvalidateMap() {
+    try {
+      map.invalidateSize({ animate: false, pan: false });
+    } catch (_) {}
+  }
+
+  window.addEventListener('resize', safeInvalidateMap);
 
   let audioCtx = null;
   function beep(freq = 520, duration = 0.12) {
@@ -684,6 +695,7 @@
 
       if (!state.renderLatLng) {
         state.renderLatLng = { lat, lng };
+        state.lastPanLatLng = { lat, lng };
         map.setView([lat, lng], 16, { animate: false });
       }
       state.targetLatLng = { lat, lng };
@@ -801,16 +813,27 @@
 
   let lastArrowDeg = null;
   function renderLoop() {
+    const now = performance.now();
     if (
       state.targetLatLng && state.renderLatLng &&
       isValidLatLng(state.targetLatLng.lat, state.targetLatLng.lng) &&
       isValidLatLng(state.renderLatLng.lat, state.renderLatLng.lng)
     ) {
-      state.renderLatLng.lat += (state.targetLatLng.lat - state.renderLatLng.lat) * 0.18;
-      state.renderLatLng.lng += (state.targetLatLng.lng - state.renderLatLng.lng) * 0.18;
+      state.renderLatLng.lat += (state.targetLatLng.lat - state.renderLatLng.lat) * 0.22;
+      state.renderLatLng.lng += (state.targetLatLng.lng - state.renderLatLng.lng) * 0.22;
       carMarker.setLatLng([state.renderLatLng.lat, state.renderLatLng.lng]);
-      if (state.running && !state.paused) {
-        map.panTo([state.renderLatLng.lat, state.renderLatLng.lng], { animate: false });
+
+      if (state.running && !state.paused && now - state.lastPanTime > 180) {
+        const movedMeters = state.lastPanLatLng
+          ? haversineMeters(state.lastPanLatLng.lat, state.lastPanLatLng.lng, state.renderLatLng.lat, state.renderLatLng.lng)
+          : 999;
+        if (movedMeters >= 1.5) {
+          state.lastPanTime = now;
+          state.lastPanLatLng = { lat: state.renderLatLng.lat, lng: state.renderLatLng.lng };
+          try {
+            map.panTo([state.renderLatLng.lat, state.renderLatLng.lng], { animate: false });
+          } catch (_) {}
+        }
       }
     }
 
@@ -864,7 +887,7 @@
   window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
 
   document.getElementById('btn-toggle').addEventListener('click', async () => {
-    try { map.invalidateSize({ animate: false }); } catch (_) {}
+    safeInvalidateMap();
     if (!state.running) {
       await requestMotionPermission();
       state.running = true;
@@ -895,6 +918,8 @@
       state.paused = true;
       document.getElementById('btn-toggle').textContent = '再開';
       setStatus('バックグラウンド移行のため自動一時停止しました');
+    } else if (!document.hidden) {
+      safeInvalidateMap();
     }
   });
 
@@ -914,7 +939,7 @@
   });
 
   document.getElementById('btn-sim').addEventListener('click', async () => {
-    try { map.invalidateSize({ animate: false }); } catch (_) {}
+    safeInvalidateMap();
     if (!state.simMode) {
       await requestMotionPermission();
       stopAllMonitoring(true);
@@ -929,6 +954,7 @@
       let lat = state.renderLatLng.lat;
       let lng = state.renderLatLng.lng;
       state.targetLatLng = { lat, lng };
+      state.lastPanLatLng = { lat, lng };
       map.setView([lat, lng], 16, { animate: false });
 
       document.getElementById('btn-sim').textContent = 'テスト停止';

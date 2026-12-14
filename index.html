@@ -35,7 +35,6 @@
     z-index: 1;
     background: #0b1120;
   }
-  /* Leaflet内部要素は変形で崩れないよう固定 */
   .leaflet-pane,
   .leaflet-tile-pane,
   .leaflet-map-pane {
@@ -354,9 +353,15 @@
 
 <div id="log-modal" class="modal-backdrop">
   <div class="modal-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <strong style="font-size:16px;">走行ログ・推移グラフ</strong>
-      <button id="btn-close-modal" class="btn btn-ghost" style="padding:6px 12px;">閉じる</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+      <div>
+        <strong style="font-size:16px;">走行ログ・推移グラフ</strong>
+        <span id="log-count-label" style="font-size:11px;color:var(--muted);margin-left:6px;">(0/10件)</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="btn-clear-all" class="btn btn-stop" style="padding:6px 10px;font-size:11px;">全消去</button>
+        <button id="btn-close-modal" class="btn btn-ghost" style="padding:6px 12px;">閉じる</button>
+      </div>
     </div>
 
     <div id="chart-panel" class="chart-box" style="display:none;">
@@ -382,6 +387,12 @@
   const STOP_SPEED_KMH = 4.0;
   const HEADING_LOCK_KMH = 5.0;
   const SCORE_MIN_SPEED_KMH = 10.0;
+  const MAX_LOGS = 10;
+  const STORAGE_KEY = 'drive_coach_logs_v3';
+
+  function createSessionId() {
+    return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  }
 
   const state = {
     running: false,
@@ -389,6 +400,9 @@
     simMode: false,
     rotateArrowWithHeading: true,
     muted: false,
+    sessionId: createSessionId(),
+    savedSessionId: null,
+    hasSessionActivity: false,
     score: 0,
     ptsSpeed: 0,
     ptsLon: 0,
@@ -472,6 +486,37 @@
       && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   }
 
+  function loadLogs() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      return Array.isArray(raw) ? raw.slice(0, MAX_LOGS) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveLogs(logs) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs.slice(0, MAX_LOGS)));
+  }
+
+  function startNewSession() {
+    state.sessionId = createSessionId();
+    state.savedSessionId = null;
+    state.hasSessionActivity = false;
+    state.score = 0;
+    state.ptsSpeed = 0;
+    state.ptsLon = 0;
+    state.ptsLat = 0;
+    state.elapsedSec = 0;
+    state.calmSec = 0;
+    state.maxG = 0;
+    state.distanceKm = 0;
+    state.trackCoords = [];
+    state.lastTrackPoint = null;
+    routeLine.setLatLngs([]);
+    state.history = [{ t: 0, score: 0, delta: 0, cat: 'start', reason: '開始 (0pt)' }];
+  }
+
   function recordHistory(delta, cat, reason) {
     state.history.push({
       t: state.elapsedSec,
@@ -495,6 +540,8 @@
       state.lastPenaltyTime = now;
       state.calmSec = 0;
     }
+
+    state.hasSessionActivity = true;
 
     if (cat === 'speed') state.ptsSpeed += d;
     else if (cat === 'lon') state.ptsLon += d;
@@ -705,6 +752,7 @@
       }
 
       if (kmh > 0) {
+        state.hasSessionActivity = true;
         if (state.lastTrackPoint) {
           const distM = haversineMeters(state.lastTrackPoint.lat, state.lastTrackPoint.lng, lat, lng);
           if (distM >= 3) {
@@ -725,7 +773,7 @@
     }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 8000 });
   }
 
-  function stopAllMonitoring(resetSession = false) {
+  function stopAllMonitoring() {
     if (watchId !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchId);
       watchId = null;
@@ -741,21 +789,6 @@
     state.lonG = 0;
     state.latG = 0;
     state.overSpeedSec = 0;
-
-    if (resetSession) {
-      state.score = 0;
-      state.ptsSpeed = 0;
-      state.ptsLon = 0;
-      state.ptsLat = 0;
-      state.elapsedSec = 0;
-      state.calmSec = 0;
-      state.maxG = 0;
-      state.distanceKm = 0;
-      state.trackCoords = [];
-      state.lastTrackPoint = null;
-      routeLine.setLatLngs([]);
-      state.history = [{ t: 0, score: 0, delta: 0, cat: 'start', reason: '開始 (0pt)' }];
-    }
 
     document.getElementById('btn-toggle').textContent = '計測開始';
     document.getElementById('btn-toggle').className = 'btn btn-primary';
@@ -889,6 +922,9 @@
   document.getElementById('btn-toggle').addEventListener('click', async () => {
     safeInvalidateMap();
     if (!state.running) {
+      if (state.savedSessionId !== null) {
+        startNewSession();
+      }
       await requestMotionPermission();
       state.running = true;
       state.paused = false;
@@ -909,8 +945,8 @@
   });
 
   document.getElementById('btn-stop').addEventListener('click', () => {
-    stopAllMonitoring(false);
-    setStatus('計測を停止しました（ログに保存するか、再開できます）');
+    stopAllMonitoring();
+    setStatus('計測を停止しました（「保存・ログ」で記録できます）');
   });
 
   document.addEventListener('visibilitychange', () => {
@@ -941,12 +977,14 @@
   document.getElementById('btn-sim').addEventListener('click', async () => {
     safeInvalidateMap();
     if (!state.simMode) {
+      stopAllMonitoring();
+      startNewSession();
       await requestMotionPermission();
-      stopAllMonitoring(true);
       state.simMode = true;
       state.running = true;
       state.paused = false;
       state.speedLimit = 40;
+      state.simStep = 0;
 
       if (!state.renderLatLng || !isValidLatLng(state.renderLatLng.lat, state.renderLatLng.lng)) {
         state.renderLatLng = { lat: 35.491, lng: 139.466 };
@@ -966,6 +1004,7 @@
         if (!state.running || state.paused) return;
         state.simStep++;
         state.elapsedSec++;
+        state.hasSessionActivity = true;
         lat += 0.00008;
         lng += 0.00002;
         state.targetLatLng = { lat, lng };
@@ -992,17 +1031,20 @@
         routeLine.setLatLngs(state.trackCoords);
       }, 600);
     } else {
-      stopAllMonitoring(false);
+      stopAllMonitoring();
       setStatus('テスト走行を停止しました');
     }
   });
 
   document.getElementById('btn-save').addEventListener('click', () => {
-    const logs = JSON.parse(localStorage.getItem('drive_coach_logs_v2') || '[]');
-    const hasProgress = state.trackCoords.length > 0 || state.history.length > 1 || Math.round(state.score) !== 0;
-    if (hasProgress) {
-      logs.unshift({
+    stopAllMonitoring();
+    const logs = loadLogs();
+    const canSave = state.hasSessionActivity || state.trackCoords.length > 0 || state.history.length > 1 || Math.round(state.score) !== 0;
+
+    if (canSave && state.savedSessionId !== state.sessionId) {
+      const entry = {
         id: Date.now(),
+        sessionId: state.sessionId,
         date: new Date().toLocaleString('ja-JP'),
         score: Math.round(state.score),
         ptsSpeed: Math.round(state.ptsSpeed),
@@ -1012,13 +1054,29 @@
         maxG: state.maxG.toFixed(2),
         coords: state.trackCoords.slice(-500),
         history: state.history.slice(-300)
-      });
-      localStorage.setItem('drive_coach_logs_v2', JSON.stringify(logs.slice(0, 30)));
-      setStatus('走行ログと推移データを保存しました');
+      };
+      const filtered = logs.filter(item => item.sessionId !== state.sessionId);
+      filtered.unshift(entry);
+      saveLogs(filtered);
+      state.savedSessionId = state.sessionId;
+      setStatus(`走行ログを保存しました（最大${MAX_LOGS}件）`);
+    } else if (state.savedSessionId === state.sessionId) {
+      setStatus('この走行はすでに保存済みです');
     }
+
     document.getElementById('chart-panel').style.display = 'none';
     renderLogModal();
     document.getElementById('log-modal').classList.add('open');
+  });
+
+  document.getElementById('btn-clear-all').addEventListener('click', () => {
+    const logs = loadLogs();
+    if (logs.length === 0) return;
+    if (!window.confirm('保存されているすべての走行ログを削除しますか？')) return;
+    saveLogs([]);
+    document.getElementById('chart-panel').style.display = 'none';
+    renderLogModal();
+    setStatus('すべての走行ログを削除しました');
   });
 
   document.getElementById('btn-close-modal').addEventListener('click', () => {
@@ -1085,7 +1143,8 @@
   }
 
   function renderLogModal() {
-    const logs = JSON.parse(localStorage.getItem('drive_coach_logs_v2') || '[]');
+    const logs = loadLogs();
+    setTextIfChanged('log-count-label', `(${logs.length}/${MAX_LOGS}件)`);
     const container = document.getElementById('log-list');
     if (logs.length === 0) {
       container.innerHTML = '<p style="color:var(--muted);font-size:13px;">保存された走行ログはまだありません。</p>';
@@ -1103,12 +1162,15 @@
           <div style="font-size:11px;color:var(--muted);margin:4px 0;">
             法${fmtShortSigned(item.ptsSpeed || 0)} / 前${fmtShortSigned(item.ptsLon || 0)} / 横${fmtShortSigned(item.ptsLat || 0)} ｜ 距離: ${item.distanceKm || '0.00'} km / 最大G: ${item.maxG || '0.00'} G
           </div>
-          <div style="display:flex;gap:8px;margin-top:6px;">
+          <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
             <button class="btn btn-primary" style="padding:6px 10px;font-size:12px;" onclick="window.__showTrend(${idx})">
               ＋/－推移グラフ
             </button>
             <button class="btn btn-ghost" style="padding:6px 10px;font-size:12px;" onclick="window.__replayLog(${idx})">
-              経路を地図で見る
+              経路を見る
+            </button>
+            <button class="btn btn-stop" style="padding:6px 10px;font-size:12px;" onclick="window.__deleteLog(${idx})">
+              削除
             </button>
           </div>
         </div>
@@ -1117,7 +1179,7 @@
   }
 
   window.__showTrend = (idx) => {
-    const logs = JSON.parse(localStorage.getItem('drive_coach_logs_v2') || '[]');
+    const logs = loadLogs();
     const target = logs[idx];
     if (target) {
       renderTrendSvg(target);
@@ -1125,14 +1187,24 @@
     }
   };
 
+  window.__deleteLog = (idx) => {
+    const logs = loadLogs();
+    if (idx < 0 || idx >= logs.length) return;
+    logs.splice(idx, 1);
+    saveLogs(logs);
+    document.getElementById('chart-panel').style.display = 'none';
+    renderLogModal();
+    setStatus('選択したログを削除しました');
+  };
+
   window.__replayLog = (idx) => {
-    const logs = JSON.parse(localStorage.getItem('drive_coach_logs_v2') || '[]');
+    const logs = loadLogs();
     const target = logs[idx];
     document.getElementById('log-modal').classList.remove('open');
     if (target && Array.isArray(target.coords) && target.coords.length > 0) {
       const valid = target.coords.filter(c => Array.isArray(c) && isValidLatLng(c[0], c[1]));
       if (valid.length > 0) {
-        stopAllMonitoring(false);
+        stopAllMonitoring();
         state.rotateArrowWithHeading = false;
         document.getElementById('btn-heading').textContent = '矢印北';
         routeLine.setLatLngs(valid);

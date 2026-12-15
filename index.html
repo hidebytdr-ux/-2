@@ -11,7 +11,7 @@
 <style>
   :root {
     --bg: #070a10;
-    --panel: rgba(13, 19, 31, 0.9);
+    --panel: rgba(13, 19, 31, 0.92);
     --panel-solid: #111827;
     --border: rgba(255, 255, 255, 0.12);
     --text: #f8fafc;
@@ -44,133 +44,232 @@
   /* 診断モニター */
   #diag-monitor {
     position: fixed;
-    top: calc(env(safe-area-inset-top, 10px) + 8px);
-    right: 10px;
+    top: calc(env(safe-area-inset-top, 8px) + 6px);
+    right: 8px;
     z-index: 40;
     background: rgba(2, 6, 15, 0.92);
     border: 1px solid rgba(56, 189, 248, 0.45);
     border-radius: 10px;
-    padding: 6px 8px;
+    padding: 5px 7px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
-    line-height: 1.35;
+    font-size: 9.5px;
+    line-height: 1.32;
     color: #e2e8f0;
-    width: 192px;
+    width: 164px;
     pointer-events: none;
   }
   .diag-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     white-space: nowrap;
   }
   .diag-ok { color: var(--ok); font-weight: 700; }
   .diag-warn { color: var(--warn); font-weight: 700; }
 
-  /* ヘッダー */
+  /* 左上ヘッダー（見切れ防止） */
   .top-hud {
     position: fixed;
-    top: calc(env(safe-area-inset-top, 10px) + 8px);
-    left: 10px;
-    right: 210px;
+    top: calc(env(safe-area-inset-top, 8px) + 6px);
+    left: 8px;
+    right: 178px;
     z-index: 20;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     pointer-events: none;
+    min-width: 0;
   }
   .score-card {
     background: var(--panel);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 8px 12px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    pointer-events: auto;
+    min-width: 0;
+  }
+  .score-top-line {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    pointer-events: auto;
-    min-height: 54px;
+    gap: 6px;
+    min-width: 0;
   }
   .score-val {
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 800;
     letter-spacing: -0.02em;
-    line-height: 1.1;
-    min-width: 72px;
+    line-height: 1.05;
+    white-space: nowrap;
   }
   .score-high { color: var(--ok); }
   .score-mid { color: var(--warn); }
   .score-low { color: var(--bad); }
+  .score-right-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .combo-pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent);
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+  .mode-tag {
+    font-size: 9px;
+    color: var(--muted);
+    white-space: nowrap;
+    line-height: 1.2;
+  }
   .sub-scores {
     display: flex;
     gap: 6px;
     font-size: 10px;
     color: var(--muted);
-    margin-top: 2px;
     white-space: nowrap;
-  }
-  .combo-pill {
-    font-size: 11px; font-weight: 700;
-    padding: 3px 7px; border-radius: 999px;
-    background: rgba(56, 189, 248, 0.16); color: var(--accent);
-    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .status-banner {
     background: var(--panel);
     backdrop-filter: blur(8px);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 5px 10px;
-    font-size: 11px;
+    padding: 5px 9px;
+    font-size: 10.5px;
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* 制限速度標識＆右コントロール */
+  /* 右コントロール（標識・現在地へ戻る・向き・音） */
   .side-controls {
     position: fixed;
-    top: 142px;
-    right: 10px;
+    top: 122px;
+    right: 8px;
     z-index: 20;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
   }
   .speed-sign {
-    width: 56px; height: 56px;
+    width: 54px;
+    height: 54px;
     border-radius: 50%;
     background: #ffffff;
     color: #0f172a;
     border: 5px solid #dc2626;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
     cursor: pointer;
+    padding: 0;
   }
-  .speed-sign-num { font-size: 18px; font-weight: 900; line-height: 1; }
-  .speed-sign-sub { font-size: 8px; font-weight: 700; color: #475569; }
+  .speed-sign-num { font-size: 17px; font-weight: 900; line-height: 1; }
+  .speed-sign-sub { font-size: 8px; font-weight: 700; color: #475569; margin-top: 1px; }
   .icon-btn {
-    width: 48px; height: 42px;
-    border-radius: 12px;
+    min-width: 52px;
+    height: 38px;
+    padding: 0 8px;
+    border-radius: 11px;
     background: var(--panel);
     backdrop-filter: blur(8px);
     border: 1px solid var(--border);
     color: var(--text);
-    font-size: 12px; font-weight: 700;
-    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
     white-space: nowrap;
+  }
+  .recenter-btn {
+    background: rgba(2, 132, 199, 0.92);
+    border-color: rgba(125, 211, 252, 0.7);
+    color: #ffffff;
+    box-shadow: 0 3px 12px rgba(2, 132, 199, 0.45);
+  }
+  .recenter-btn.hidden {
+    display: none;
+  }
+
+  /* 標識タップ時の速度選択ポップオーバー */
+  .limit-picker {
+    display: none;
+    position: fixed;
+    top: 122px;
+    right: 68px;
+    z-index: 35;
+    background: var(--panel-solid);
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 14px;
+    padding: 8px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+    flex-direction: column;
+    gap: 6px;
+    width: 112px;
+  }
+  .limit-picker.open {
+    display: flex;
+  }
+  .limit-picker-title {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .limit-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+  .limit-choice-btn {
+    border: 1px solid var(--border);
+    background: rgba(30, 41, 59, 0.95);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 7px 0;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .limit-choice-btn.active {
+    background: #0284c7;
+    border-color: #7dd3fc;
+  }
+  .limit-clear-btn {
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.95);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 5px 0;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
   }
 
   /* 下部メーター＆操作 */
   .bottom-hud {
     position: fixed;
-    left: 10px; right: 10px;
-    bottom: calc(env(safe-area-inset-bottom, 10px) + 8px);
+    left: 8px;
+    right: 8px;
+    bottom: calc(env(safe-area-inset-bottom, 8px) + 6px);
     z-index: 20;
     display: flex;
     flex-direction: column;
@@ -178,15 +277,15 @@
   }
   .telemetry-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
-    gap: 8px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
   }
   .tele-box {
     background: var(--panel);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 7px 10px;
+    border-radius: 13px;
+    padding: 6px 9px;
     min-width: 0;
     overflow: hidden;
   }
@@ -218,19 +317,19 @@
 
   .slider-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
   .slider-box {
     background: var(--panel);
     backdrop-filter: blur(8px);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 5px 8px;
+    padding: 6px 10px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 10px;
+    gap: 3px;
+    font-size: 11px;
     white-space: nowrap;
     min-width: 0;
   }
@@ -238,11 +337,11 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
   }
   .slider-box input[type="range"] {
     width: 100%;
-    min-width: 36px;
+    min-width: 48px;
     margin: 0;
     accent-color: var(--accent);
   }
@@ -253,10 +352,13 @@
     gap: 6px;
   }
   .btn {
-    border: none; border-radius: 12px;
+    border: none;
+    border-radius: 12px;
     padding: 11px 6px;
-    font-size: 12px; font-weight: 700;
-    color: #fff; cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
     white-space: nowrap;
   }
   .btn-primary { background: #0284c7; }
@@ -268,7 +370,9 @@
   /* モーダル */
   .modal-backdrop {
     display: none;
-    position: fixed; inset: 0; z-index: 50;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
     background: rgba(0, 0, 0, 0.75);
     backdrop-filter: blur(6px);
     padding: 16px 12px;
@@ -315,29 +419,43 @@
   <div class="diag-row"><span>Evt/s:</span><span id="d-hz">00.0</span></div>
   <div class="diag-row"><span>acc:</span><span id="d-acc">+0.0,+0.0,+0.0</span></div>
   <div class="diag-row"><span>incG:</span><span id="d-inc">+0.0,+0.0,+0.0</span></div>
-  <div class="diag-row"><span>G/Jerk:</span><span id="d-g">+0.00/0.00</span></div>
+  <div class="diag-row"><span>accG/decG:</span><span id="d-g">+0.00/-0.00</span></div>
 </div>
 
 <div class="top-hud">
   <div class="score-card">
-    <div>
-      <div style="font-size:10px;color:var(--muted);">CLEAN RATIO (ALL+RECENT)</div>
-      <div id="score-val" class="score-val score-high">100%</div>
-      <div id="sub-scores" class="sub-scores">速100% / 前100% / カ100%</div>
+    <div class="score-top-line">
+      <div>
+        <div style="font-size:9px;color:var(--muted);">CLEAN RATIO (70/30)</div>
+        <div id="score-val" class="score-val score-high">100%</div>
+      </div>
+      <div class="score-right-meta">
+        <span id="combo-pill" class="combo-pill">安定 00s</span>
+        <span id="mode-tag" class="mode-tag">待機中</span>
+      </div>
     </div>
-    <div style="text-align:right;">
-      <div id="combo-pill" class="combo-pill">安定 00s</div>
-      <div id="mode-tag" style="font-size:10px;color:var(--muted);margin-top:3px;">待機中</div>
-    </div>
+    <div id="sub-scores" class="sub-scores">速100% / 加100% / 減100%</div>
   </div>
   <div id="status-banner" class="status-banner">画面をタップしてセンサー許可＆計測を開始してください</div>
 </div>
 
+<div id="limit-picker" class="limit-picker" role="dialog" aria-label="制限速度選択">
+  <div class="limit-picker-title">制限速度を選択（自動優先）</div>
+  <div class="limit-choice-grid">
+    <button type="button" class="limit-choice-btn" data-limit="30">30</button>
+    <button type="button" class="limit-choice-btn" data-limit="40">40</button>
+    <button type="button" class="limit-choice-btn" data-limit="50">50</button>
+    <button type="button" class="limit-choice-btn" data-limit="60">60</button>
+  </div>
+  <button type="button" id="btn-limit-clear" class="limit-clear-btn">解除（--）</button>
+</div>
+
 <div class="side-controls">
-  <button id="btn-limit-sign" class="speed-sign" title="タップで30/40/50/60/自動切替">
+  <button id="btn-limit-sign" class="speed-sign" title="制限速度表示・タップで速度選択">
     <div id="limit-val" class="speed-sign-num">--</div>
     <div id="limit-mode" class="speed-sign-sub">AUTO</div>
   </button>
+  <button id="btn-recenter" class="icon-btn recenter-btn hidden" title="現在地へ戻る">現在地へ</button>
   <button id="btn-heading" class="icon-btn" title="自車向きの基準切替">矢印向</button>
   <button id="btn-mute" class="icon-btn" title="効果音切替">🔊</button>
 </div>
@@ -349,20 +467,16 @@
       <div class="tele-line"><span id="speed-val" class="tele-num">000</span><span class="tele-unit">km/h</span></div>
     </div>
     <div class="tele-box">
-      <div class="tele-label">前後G</div>
-      <div class="tele-line"><span id="lon-g-val" class="tele-num">+0.00</span><span class="tele-unit">G</span></div>
+      <div class="tele-label">加速G (+)</div>
+      <div class="tele-line"><span id="acc-g-val" class="tele-num">+0.00</span><span class="tele-unit">G</span></div>
     </div>
     <div class="tele-box">
-      <div class="tele-label">カックン変化</div>
-      <div class="tele-line"><span id="jerk-val" class="tele-num">0.00</span><span class="tele-unit">G/s</span></div>
+      <div class="tele-label">減速G (-)</div>
+      <div class="tele-line"><span id="dec-g-val" class="tele-num">-0.00</span><span class="tele-unit">G</span></div>
     </div>
   </div>
 
   <div class="slider-grid">
-    <div class="slider-box">
-      <div class="slider-top"><span>カックン</span><strong id="kak-thresh-label">1.10</strong></div>
-      <input id="kak-thresh" type="range" min="0.0" max="2.0" step="0.05" value="1.10">
-    </div>
     <div class="slider-box">
       <div class="slider-top"><span>加速</span><strong id="acc-thresh-label">0.35</strong></div>
       <input id="acc-thresh" type="range" min="0.0" max="2.0" step="0.05" value="0.35">
@@ -418,8 +532,8 @@
   const HEADING_LOCK_KMH = 5.0;
   const ACTIVE_SCORE_MIN_KMH = 10.0;
   const MAX_LOGS = 10;
-  const STORAGE_KEY = 'drive_coach_logs_v5';
-  const MANUAL_LIMITS = [null, 30, 40, 50, 60];
+  const STORAGE_KEY = 'drive_coach_logs_v6';
+  const PRESET_LIMITS = [30, 40, 50, 60];
 
   function createSessionId() {
     return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -439,31 +553,30 @@
     running: false,
     paused: false,
     simMode: false,
+    followMap: true,
     rotateArrowWithHeading: true,
     muted: false,
     sessionId: createSessionId(),
     savedSessionId: null,
     hasSessionActivity: false,
-    // 項目別（速: speed, 前: lon, カ: kak）
+    // 3軸（速: speed, 加: acc, 減: dec）
     trackers: {
       speed: createCategoryTracker(),
-      lon: createCategoryTracker(),
-      kak: createCategoryTracker()
+      acc: createCategoryTracker(),
+      dec: createCategoryTracker()
     },
     score: 100,
     activeSec: 0,
     elapsedSec: 0,
     calmSec: 0,
-    wasBelow10Kmh: true,
     lastPenaltyTime: 0,
-    // 制限速度（自動優先＋手動切替）
+    // 制限速度（自動取得最優先＋未取得時の手動選択30/40/50/60）
     autoSpeedLimit: null,
     manualSpeedLimit: null,
-    manualCycleIdx: 0,
     lastLimitFetchTime: 0,
     lastLimitFetchLatLng: null,
     fetchingLimit: false,
-    // モーション・カックン検知
+    // モーション・加減速G
     motionPerm: '未要求',
     evtCountSec: 0,
     lastHzCalc: performance.now(),
@@ -471,10 +584,6 @@
     rawAcc: { x: 0, y: 0, z: 0 },
     rawInc: { x: 0, y: 0, z: 0 },
     lonG: 0,
-    prevLonG: 0,
-    prevLonTime: performance.now(),
-    jerkGs: 0,
-    kakThreshold: 1.10,
     accThreshold: 0.35,
     decThreshold: 0.35,
     overSpeedSec: 0,
@@ -515,15 +624,14 @@
     return `${sign}${Math.abs(clamped).toFixed(1)}`;
   }
 
-  function fmtSigned2(v) {
-    const clamped = Math.max(-9.99, Math.min(9.99, Number.isFinite(v) ? v : 0));
-    const sign = clamped >= 0 ? '+' : '-';
-    return `${sign}${Math.abs(clamped).toFixed(2)}`;
+  function fmtPosG(v) {
+    const clamped = Math.max(0, Math.min(9.99, Number.isFinite(v) ? v : 0));
+    return `+${clamped.toFixed(2)}`;
   }
 
-  function fmtUnsigned2(v) {
+  function fmtNegG(v) {
     const clamped = Math.max(0, Math.min(9.99, Number.isFinite(v) ? v : 0));
-    return clamped.toFixed(2);
+    return `-${clamped.toFixed(2)}`;
   }
 
   function clampPct(v) {
@@ -535,6 +643,21 @@
     return typeof lat === 'number' && typeof lng === 'number'
       && Number.isFinite(lat) && Number.isFinite(lng)
       && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  }
+
+  function setFollowMap(enabled) {
+    state.followMap = enabled;
+    const btn = document.getElementById('btn-recenter');
+    if (btn) {
+      btn.classList.toggle('hidden', enabled);
+    }
+    if (enabled && state.renderLatLng && isValidLatLng(state.renderLatLng.lat, state.renderLatLng.lng)) {
+      state.lastPanLatLng = { lat: state.renderLatLng.lat, lng: state.renderLatLng.lng };
+      state.lastPanTime = performance.now();
+      try {
+        map.panTo([state.renderLatLng.lat, state.renderLatLng.lng], { animate: false });
+      } catch (_) {}
+    }
   }
 
   function loadLogs() {
@@ -550,12 +673,11 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(logs.slice(0, MAX_LOGS)));
   }
 
-  function computeTrackerPct(tr, hasLimitContext = true) {
-    if (!hasLimitContext && tr.trackedSec === 0) {
+  function computeTrackerPct(tr, hasContext = true) {
+    if (!hasContext && tr.trackedSec === 0) {
       return 100;
     }
     const baseSec = Math.max(1, tr.trackedSec);
-    // 時間あたりの良い操作率・減点率（100%スタート、100%上限、0%下限）
     const goodAvg = Math.min(1, tr.goodRateSum / baseSec);
     const badAvg = Math.min(1, tr.badRateSum / baseSec);
     const overallRatio = Math.max(0, Math.min(1, 1 - badAvg + goodAvg * (1 - badAvg) * 0.25));
@@ -568,19 +690,19 @@
     const hasSpeedLimit = Boolean(effLimit && effLimit > 0);
 
     state.trackers.speed.ratio = computeTrackerPct(state.trackers.speed, hasSpeedLimit);
-    state.trackers.lon.ratio = computeTrackerPct(state.trackers.lon, true);
-    state.trackers.kak.ratio = computeTrackerPct(state.trackers.kak, true);
+    state.trackers.acc.ratio = computeTrackerPct(state.trackers.acc, true);
+    state.trackers.dec.ratio = computeTrackerPct(state.trackers.dec, true);
 
     if (hasSpeedLimit || state.trackers.speed.trackedSec > 0) {
       state.score = clampPct(
         state.trackers.speed.ratio * 0.34 +
-        state.trackers.lon.ratio * 0.33 +
-        state.trackers.kak.ratio * 0.33
+        state.trackers.acc.ratio * 0.33 +
+        state.trackers.dec.ratio * 0.33
       );
     } else {
       state.score = clampPct(
-        state.trackers.lon.ratio * 0.50 +
-        state.trackers.kak.ratio * 0.50
+        state.trackers.acc.ratio * 0.50 +
+        state.trackers.dec.ratio * 0.50
       );
     }
   }
@@ -628,7 +750,6 @@
     } else {
       tr.trackedSec += 1;
       tr.goodRateSum += 0.14;
-      // 100%を超えない範囲で直近比率を回復
       tr.recentRatio = Math.min(1, tr.recentRatio + (1 - tr.recentRatio) * 0.22 + 0.03);
       recalculateScores();
     }
@@ -639,14 +760,12 @@
     state.savedSessionId = null;
     state.hasSessionActivity = false;
     state.trackers.speed = createCategoryTracker();
-    state.trackers.lon = createCategoryTracker();
-    state.trackers.kak = createCategoryTracker();
+    state.trackers.acc = createCategoryTracker();
+    state.trackers.dec = createCategoryTracker();
     state.score = 100;
     state.activeSec = 0;
     state.elapsedSec = 0;
     state.calmSec = 0;
-    state.wasBelow10Kmh = true;
-    state.jerkGs = 0;
     state.distanceKm = 0;
     state.trackCoords = [];
     state.lastTrackPoint = null;
@@ -665,6 +784,13 @@
     updateWhenIdle: true,
     keepBuffer: 2
   }).addTo(map);
+
+  map.on('dragstart', () => {
+    if (state.followMap) {
+      setFollowMap(false);
+      setStatus('地図を手動操作中（「現在地へ」で追従再開）');
+    }
+  });
 
   const routeLine = L.polyline([], { color: '#38bdf8', weight: 5, opacity: 0.9 }).addTo(map);
   const carIcon = L.divIcon({
@@ -720,40 +846,22 @@
     updateDiagUI();
   }
 
-  function updateLonAndJerk(newLonG, nowMs) {
-    const dtSec = Math.max(0.02, (nowMs - state.prevLonTime) / 1000);
-    const instJerk = Math.abs(newLonG - state.prevLonG) / dtSec;
-    state.prevLonG = newLonG;
-    state.prevLonTime = nowMs;
-
-    state.lonG = state.lonG * 0.65 + newLonG * 0.35;
-    state.jerkGs = state.jerkGs * 0.60 + instJerk * 0.40;
-
-    if (!state.running || state.paused) return;
-
-    const spd = state.renderSpeed;
-    const isStoppingPhase = spd < ACTIVE_SCORE_MIN_KMH;
-
-    // 10km/h未満は停車時(10km/h未満〜0km/h減速中)のカックン判定のみ有効
-    if (isStoppingPhase) {
-      if (spd > 0.2 && state.jerkGs >= state.kakThreshold) {
-        stepCategoryEvent('kak', false, 0.24, `停止時カックン(${state.jerkGs.toFixed(2)}G/s)`);
-      }
+  function updateLonG(newLonG) {
+    // 10km/h未満はスコアリング休止
+    if (!state.running || state.paused || state.renderSpeed < ACTIVE_SCORE_MIN_KMH) {
+      state.lonG = state.lonG * 0.65 + newLonG * 0.35;
       return;
     }
 
-    // 10km/h以上：カックン / 加速 / 減速 の独立しきい値判定
-    if (state.jerkGs >= state.kakThreshold) {
-      stepCategoryEvent('kak', false, 0.22, `カックン検知(${state.jerkGs.toFixed(2)}G/s)`);
-    }
+    state.lonG = state.lonG * 0.70 + newLonG * 0.30;
 
     if (state.lonG >= 0 && state.lonG >= state.accThreshold) {
       const severe = state.lonG >= state.accThreshold + 0.15;
-      stepCategoryEvent('lon', false, severe ? 0.30 : 0.18, `急加速(+${state.lonG.toFixed(2)}G)`);
+      stepCategoryEvent('acc', false, severe ? 0.30 : 0.18, `急加速(+${state.lonG.toFixed(2)}G)`);
     } else if (state.lonG < 0 && Math.abs(state.lonG) >= state.decThreshold) {
       const absDec = Math.abs(state.lonG);
       const severe = absDec >= state.decThreshold + 0.15;
-      stepCategoryEvent('lon', false, severe ? 0.30 : 0.18, `急減速(-${absDec.toFixed(2)}G)`);
+      stepCategoryEvent('dec', false, severe ? 0.30 : 0.18, `急減速(-${absDec.toFixed(2)}G)`);
     }
   }
 
@@ -768,7 +876,7 @@
     const ay = Number.isFinite(acc.y) ? acc.y : 0;
     const az = Number.isFinite(acc.z) ? acc.z : 0;
     const ix = Number.isFinite(inc.x) ? inc.x : 0;
-    const iy = Number.isFinite(inc.y) ? inc.y : 0;
+    const iy = Number.isFinite(inc.y) ? iy : 0;
     const iz = Number.isFinite(inc.z) ? inc.z : 0;
 
     state.rawAcc = { x: ax, y: ay, z: az };
@@ -778,7 +886,7 @@
       ? (ay / GRAVITY)
       : (iy / GRAVITY);
 
-    updateLonAndJerk(lonRaw, performance.now());
+    updateLonG(lonRaw);
   }
 
   async function fetchSpeedLimit(lat, lng) {
@@ -806,11 +914,12 @@
         const ms = data.elements?.[0]?.tags?.maxspeed || '';
         const parsed = parseInt(ms, 10);
         if (Number.isFinite(parsed) && parsed > 0) {
+          // 自動取得できた場合は最優先で適用
           state.autoSpeedLimit = parsed;
-          state.manualSpeedLimit = null;
-          state.manualCycleIdx = 0;
+          recalculateScores();
         } else {
           state.autoSpeedLimit = null;
+          recalculateScores();
         }
       }
     } catch (_) {}
@@ -891,7 +1000,6 @@
     state.paused = false;
     state.targetSpeed = 0;
     state.lonG = 0;
-    state.jerkGs = 0;
     state.overSpeedSec = 0;
 
     document.getElementById('btn-toggle').textContent = '計測開始';
@@ -914,15 +1022,13 @@
 
     state.elapsedSec++;
 
-    // 10km/h未満は基本スコアリング休止（停車時カックンはモーションイベント側で判定）
+    // 10km/h未満は完全に休止
     if (state.renderSpeed < ACTIVE_SCORE_MIN_KMH) {
-      state.wasBelow10Kmh = true;
       state.overSpeedSec = 0;
       setTextIfChanged('mode-tag', '10km/h未満(休止)');
       return;
     }
 
-    state.wasBelow10Kmh = false;
     state.activeSec++;
     setTextIfChanged('mode-tag', '10km/h以上(計測中)');
 
@@ -945,22 +1051,20 @@
     }
 
     state.calmSec++;
-    const smoothLon = state.lonG >= 0
-      ? (state.lonG < state.accThreshold * 0.75)
-      : (Math.abs(state.lonG) < state.decThreshold * 0.75);
-    const smoothKak = state.jerkGs < state.kakThreshold * 0.75;
+    const smoothAcc = !(state.lonG >= 0 && state.lonG >= state.accThreshold * 0.75);
+    const smoothDec = !(state.lonG < 0 && Math.abs(state.lonG) >= state.decThreshold * 0.75);
 
-    if (smoothLon) {
-      stepCategoryEvent('lon', true, 0, '');
+    if (smoothAcc) {
+      stepCategoryEvent('acc', true, 0, '');
     } else {
-      state.trackers.lon.recentRatio = Math.max(0, state.trackers.lon.recentRatio * 0.94);
+      state.trackers.acc.recentRatio = Math.max(0, state.trackers.acc.recentRatio * 0.94);
       recalculateScores();
     }
 
-    if (smoothKak) {
-      stepCategoryEvent('kak', true, 0, '');
+    if (smoothDec) {
+      stepCategoryEvent('dec', true, 0, '');
     } else {
-      state.trackers.kak.recentRatio = Math.max(0, state.trackers.kak.recentRatio * 0.94);
+      state.trackers.dec.recentRatio = Math.max(0, state.trackers.dec.recentRatio * 0.94);
       recalculateScores();
     }
 
@@ -985,7 +1089,7 @@
       state.renderLatLng.lng += (state.targetLatLng.lng - state.renderLatLng.lng) * 0.22;
       carMarker.setLatLng([state.renderLatLng.lat, state.renderLatLng.lng]);
 
-      if (state.running && !state.paused && now - state.lastPanTime > 180) {
+      if (state.running && !state.paused && state.followMap && now - state.lastPanTime > 180) {
         const movedMeters = state.lastPanLatLng
           ? haversineMeters(state.lastPanLatLng.lat, state.lastPanLatLng.lng, state.renderLatLng.lat, state.renderLatLng.lng)
           : 999;
@@ -1002,6 +1106,11 @@
     state.renderSpeed += (state.targetSpeed - state.renderSpeed) * 0.2;
     const shownSpeed = state.renderSpeed < STOP_SPEED_KMH ? 0 : Math.round(state.renderSpeed);
     setTextIfChanged('speed-val', String(shownSpeed).padStart(3, '0'));
+
+    const posG = state.lonG > 0 ? state.lonG : 0;
+    const negG = state.lonG < 0 ? Math.abs(state.lonG) : 0;
+    setTextIfChanged('acc-g-val', fmtPosG(posG));
+    setTextIfChanged('dec-g-val', fmtNegG(negG));
 
     let diff = ((state.targetHeading - state.renderHeading + 540) % 360) - 180;
     state.renderHeading = (state.renderHeading + diff * 0.15 + 360) % 360;
@@ -1024,10 +1133,8 @@
 
     setTextIfChanged(
       'sub-scores',
-      `速${clampPct(state.trackers.speed.ratio)}% / 前${clampPct(state.trackers.lon.ratio)}% / カ${clampPct(state.trackers.kak.ratio)}%`
+      `速${clampPct(state.trackers.speed.ratio)}% / 加${clampPct(state.trackers.acc.ratio)}% / 減${clampPct(state.trackers.dec.ratio)}%`
     );
-    setTextIfChanged('lon-g-val', fmtSigned2(state.lonG));
-    setTextIfChanged('jerk-val', fmtUnsigned2(state.jerkGs));
 
     const effLimit = getEffectiveSpeedLimit();
     setTextIfChanged('limit-val', effLimit ? String(effLimit) : '--');
@@ -1046,17 +1153,70 @@
     setTextIfChanged('d-hz', state.currentHzNum.toFixed(1).padStart(4, '0'));
     setTextIfChanged('d-acc', `${fmtSigned1(state.rawAcc.x)},${fmtSigned1(state.rawAcc.y)},${fmtSigned1(state.rawAcc.z)}`);
     setTextIfChanged('d-inc', `${fmtSigned1(state.rawInc.x)},${fmtSigned1(state.rawInc.y)},${fmtSigned1(state.rawInc.z)}`);
-    setTextIfChanged('d-g', `${fmtSigned2(state.lonG)}/${fmtUnsigned2(state.jerkGs)}`);
+    const posG = state.lonG > 0 ? state.lonG : 0;
+    const negG = state.lonG < 0 ? Math.abs(state.lonG) : 0;
+    setTextIfChanged('d-g', `${fmtPosG(posG)}/${fmtNegG(negG)}`);
   }
 
   window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
 
-  document.getElementById('btn-limit-sign').addEventListener('click', () => {
-    state.manualCycleIdx = (state.manualCycleIdx + 1) % MANUAL_LIMITS.length;
-    state.manualSpeedLimit = MANUAL_LIMITS[state.manualCycleIdx];
+  // 標識タップ：自動取得済みなら自動優先を案内、未取得(--)なら30/40/50/60ピッカーを開く
+  const limitPicker = document.getElementById('limit-picker');
+  function syncLimitPickerActive() {
+    document.querySelectorAll('.limit-choice-btn').forEach(btn => {
+      const val = Number(btn.dataset.limit);
+      btn.classList.toggle('active', state.autoSpeedLimit === null && state.manualSpeedLimit === val);
+    });
+  }
+
+  document.getElementById('btn-limit-sign').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.autoSpeedLimit !== null) {
+      limitPicker.classList.remove('open');
+      setStatus(`自動取得の制限速度（${state.autoSpeedLimit}km/h）を優先適用中です`);
+      return;
+    }
+    syncLimitPickerActive();
+    limitPicker.classList.toggle('open');
+  });
+
+  document.querySelectorAll('.limit-choice-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.autoSpeedLimit !== null) {
+        limitPicker.classList.remove('open');
+        setStatus(`自動取得（${state.autoSpeedLimit}km/h）が優先されます`);
+        return;
+      }
+      const chosen = Number(btn.dataset.limit);
+      if (PRESET_LIMITS.includes(chosen)) {
+        state.manualSpeedLimit = chosen;
+        recalculateScores();
+        syncLimitPickerActive();
+        limitPicker.classList.remove('open');
+        setStatus(`制限速度を手動設定（${chosen}km/h／自動取得時は自動優先）`);
+      }
+    });
+  });
+
+  document.getElementById('btn-limit-clear').addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.manualSpeedLimit = null;
     recalculateScores();
-    const eff = getEffectiveSpeedLimit();
-    setStatus(eff ? `制限速度基準を ${eff} km/h に設定しました（自動取得優先）` : '制限速度を手動解除（自動取得優先）');
+    syncLimitPickerActive();
+    limitPicker.classList.remove('open');
+    setStatus('手動の制限速度を解除しました（--）');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!limitPicker.contains(e.target) && e.target.id !== 'btn-limit-sign') {
+      limitPicker.classList.remove('open');
+    }
+  });
+
+  document.getElementById('btn-recenter').addEventListener('click', () => {
+    setFollowMap(true);
+    setStatus('現在地センター追従に戻しました');
   });
 
   document.getElementById('btn-toggle').addEventListener('click', async () => {
@@ -1068,7 +1228,7 @@
       await requestMotionPermission();
       state.running = true;
       state.paused = false;
-      state.prevLonTime = performance.now();
+      setFollowMap(true);
       const c = map.getCenter();
       if (!state.renderLatLng && isValidLatLng(c.lat, c.lng)) {
         state.renderLatLng = { lat: c.lat, lng: c.lng };
@@ -1077,7 +1237,7 @@
       startGps();
       document.getElementById('btn-toggle').textContent = '一時停止';
       document.getElementById('btn-toggle').className = 'btn btn-warn';
-      setStatus('計測開始（100%スタート・時間比率＋全体/直近ブレンド）');
+      setStatus('計測開始（100%スタート・速/加/減 3軸評価）');
     } else {
       state.paused = !state.paused;
       document.getElementById('btn-toggle').textContent = state.paused ? '再開' : '一時停止';
@@ -1098,11 +1258,6 @@
     } else if (!document.hidden) {
       safeInvalidateMap();
     }
-  });
-
-  document.getElementById('kak-thresh').addEventListener('input', e => {
-    state.kakThreshold = parseFloat(e.target.value);
-    setTextIfChanged('kak-thresh-label', state.kakThreshold.toFixed(2));
   });
 
   document.getElementById('acc-thresh').addEventListener('input', e => {
@@ -1134,10 +1289,9 @@
       state.simMode = true;
       state.running = true;
       state.paused = false;
-      state.autoSpeedLimit = 40;
+      state.autoSpeedLimit = null;
       state.simStep = 0;
-      state.prevLonG = 0;
-      state.prevLonTime = performance.now();
+      setFollowMap(true);
 
       if (!state.renderLatLng || !isValidLatLng(state.renderLatLng.lat, state.renderLatLng.lng)) {
         state.renderLatLng = { lat: 35.491, lng: 139.466 };
@@ -1151,7 +1305,7 @@
       document.getElementById('btn-sim').textContent = 'テスト停止';
       document.getElementById('btn-toggle').textContent = '一時停止';
       document.getElementById('btn-toggle').className = 'btn btn-warn';
-      setStatus('テスト走行中（100%スタート・加減速/カックン検証）');
+      setStatus('テスト走行中（100%スタート・速/加/減検証）');
 
       state.simTimer = setInterval(() => {
         if (!state.running || state.paused) return;
@@ -1163,25 +1317,27 @@
         state.targetLatLng = { lat, lng };
         state.targetHeading = 15;
 
-        // 走行中〜減速〜停止時カックンのサイクル
         const phase = state.simStep % 12;
-        if (phase === 11) {
-          state.targetSpeed = 5;
-          updateLonAndJerk(-0.85, performance.now());
+        if (phase === 10) {
+          state.targetSpeed = 32;
+          updateLonG(-0.55);
         } else if (phase === 6) {
-          state.targetSpeed = 35;
-          updateLonAndJerk(0.55, performance.now());
+          state.targetSpeed = 36;
+          updateLonG(0.55);
+        } else if (phase === 11) {
+          state.targetSpeed = 6;
+          updateLonG(-0.10);
         } else {
           state.targetSpeed = 35;
-          updateLonAndJerk(0.02, performance.now());
+          updateLonG(0.03);
         }
 
         if (state.targetSpeed >= ACTIVE_SCORE_MIN_KMH) {
           state.activeSec++;
           state.calmSec++;
           stepCategoryEvent('speed', true, 0, '');
-          stepCategoryEvent('lon', true, 0, '');
-          stepCategoryEvent('kak', true, 0, '');
+          stepCategoryEvent('acc', true, 0, '');
+          stepCategoryEvent('dec', true, 0, '');
         }
 
         state.trackCoords.push([lat, lng]);
@@ -1205,8 +1361,8 @@
         date: new Date().toLocaleString('ja-JP'),
         score: clampPct(state.score),
         ptsSpeed: clampPct(state.trackers.speed.ratio),
-        ptsLon: clampPct(state.trackers.lon.ratio),
-        ptsKak: clampPct(state.trackers.kak.ratio),
+        ptsAcc: clampPct(state.trackers.acc.ratio),
+        ptsDec: clampPct(state.trackers.dec.ratio),
         distanceKm: state.distanceKm.toFixed(2),
         coords: state.trackCoords.slice(-500),
         history: state.history.slice(-300)
@@ -1314,7 +1470,7 @@
             <span style="color:${color};">${pct}%</span>
           </div>
           <div style="font-size:11px;color:var(--muted);margin:4px 0;">
-            速${clampPct(item.ptsSpeed ?? 100)}% / 前${clampPct(item.ptsLon ?? 100)}% / カ${clampPct(item.ptsKak ?? 100)}% ｜ 距離: ${item.distanceKm || '0.00'} km
+            速${clampPct(item.ptsSpeed ?? 100)}% / 加${clampPct(item.ptsAcc ?? 100)}% / 減${clampPct(item.ptsDec ?? 100)}% ｜ 距離: ${item.distanceKm || '0.00'} km
           </div>
           <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
             <button class="btn btn-primary" style="padding:6px 10px;font-size:12px;" onclick="window.__showTrend(${idx})">
@@ -1359,6 +1515,7 @@
       const valid = target.coords.filter(c => Array.isArray(c) && isValidLatLng(c[0], c[1]));
       if (valid.length > 0) {
         stopAllMonitoring();
+        setFollowMap(false);
         state.rotateArrowWithHeading = false;
         document.getElementById('btn-heading').textContent = '矢印北';
         routeLine.setLatLngs(valid);
